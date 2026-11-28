@@ -1,0 +1,921 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Орган Зрения: Физиология & Биофизика | BioVision Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- VIEWPORT & CANVAS -->
+  <div id="viewport-container">
+    <div class="bio-grid-overlay"></div>
+    <canvas id="render-canvas"></canvas>
+
+    <!-- 3D-СЦЕНА МОЗГА (M5) -->
+    <div id="brain3d-stage">
+      <canvas id="brain3d-canvas"></canvas>
+      <div class="brain3d-labels" id="brain3d-labels"></div>
+      <div class="reflex-flash" id="reflex-flash"></div>
+      <div class="brain3d-stimulus-hint" id="brain3d-hint">
+        <span>🧊 <strong>3D Мозг</strong>: перетащите для вращения • Колесо/Pinch — зум • Клик по структуре — физиология</span>
+      </div>
+    </div>
+
+    <!-- M6: ПРАКТИКУМ — панель выбора опытов + инфо-панель с 3 подвкладками -->
+    <div class="practicum-layout" id="practicum-layout">
+      <!-- Левая (или верхняя) панель выбора из 9 опытов -->
+      <div class="practicum-list" id="practicum-list">
+        <div class="practicum-list-title">🧪 Практикум · 9 опытов</div>
+        <!-- Заполняется динамически из JS -->
+      </div>
+
+      <!-- Правая (или нижняя) информационная панель с 3 подвкладками -->
+      <div class="practicum-info" id="practicum-info">
+        <button class="sheet-grip" id="btn-m6-sheet" type="button" aria-expanded="false">▲ Теория и инструкция</button>
+        <div class="practicum-info-head">
+          <h3 id="practicum-title">Опыт 1 · Обнаружение слепого пятна</h3>
+          <div class="sub" id="practicum-subtitle">Опыт Мариотта</div>
+        </div>
+
+        <div class="practicum-tabs" id="practicum-tabs">
+          <button class="practicum-tab active" data-ptab="inventory" data-short="📋 Инструкция">📋 Инструкция и Инвентарь</button>
+          <button class="practicum-tab" data-ptab="effect" data-short="👁 Эффект">👁 Физиологический эффект</button>
+          <button class="practicum-tab" data-ptab="neuro" data-short="🔬 Нейро">🔬 Нейрофизиология</button>
+        </div>
+
+        <div class="practicum-info-body" id="practicum-body">
+          <!-- Заполняется динамически из JS -->
+        </div>
+
+        <div class="practicum-run-row" id="practicum-run-row">
+          <!-- HTML5-контролы текущего опыта (заполняется из PracticumModule) -->
+          <div class="practicum-controls" id="practicum-controls"></div>
+          <button class="action-btn primary" id="btn-practicum-run" style="flex:1 1 100%;">
+            <span id="practicum-run-label">▶ Запустить симуляцию</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="practicum-stage-hint" id="practicum-hint">
+        <span>🎮 <strong>Симуляция</strong> запущена в центральной области — играйте мышкой или пальцем прямо на экране</span>
+      </div>
+
+    </div>
+    
+    <!-- Анатомический всплывающий тултип -->
+    <div id="anatomy-tooltip" class="anatomy-tooltip">
+      <div class="title" id="tooltip-title">Роговица (Cornea)</div>
+      <div class="latin" id="tooltip-latin">Tunica fibrosa oculi</div>
+      <div class="note" id="tooltip-note">n = 1.376 • Преломляющая сила: ~43.0 D</div>
+    </div>
+  </div>
+
+  <!-- HUD: СТАТУС ДВИЖКА И ПОДСКАЗКИ -->
+  <div class="viewport-hud">
+    <div class="hud-chip" id="hud-perf">
+      <span class="pulse-dot"></span>
+      <span id="fps-counter">120 FPS</span>
+      <span style="color:var(--text-dim)">|</span>
+      <span id="dpr-counter">dPR: 2.0</span>
+      <span style="color:var(--text-dim)">|</span>
+      <span id="frame-delta">8.3 ms</span>
+    </div>
+    <div class="hud-controls-hint">
+      Перетаскивание сцены: <kbd>Мышь / 1 палец</kbd> • Масштаб: <kbd>Колесо / Pinch</kbd> • Клик по органу: <kbd>Карточка</kbd>
+    </div>
+  </div>
+
+  <!-- ВЕРХНЯЯ НАВИГАЦИОННАЯ ПАНЕЛЬ -->
+  <header class="top-header" id="tour-step-header">
+    <div class="brand-section" id="btn-open-menu-logo" title="Главное меню">
+      <div class="brand-logo-gem"></div>
+      <div class="brand-info">
+        <h1>BIO-VISION LAB</h1>
+        <span>ФИЗИОЛОГИЯ & БИОФИЗИКА</span>
+      </div>
+    </div>
+
+    <!-- Вкладки 4-х модулей и общего вида -->
+    <nav class="module-tabs" id="tour-step-tabs">
+      <button class="tab-btn active" data-module="overview">
+        <span class="badge">0</span>
+        <span>Анатомия</span>
+      </button>
+      <button class="tab-btn" data-module="optics">
+        <span class="badge">M1</span>
+        <span>Оптика</span>
+      </button>
+      <button class="tab-btn" data-module="biochem">
+        <span class="badge">M2</span>
+        <span>Родопсин</span>
+      </button>
+      <button class="tab-btn" data-module="retina">
+        <span class="badge">M3</span>
+        <span>Сетчатка</span>
+      </button>
+      <button class="tab-btn" data-module="pathways">
+        <span class="badge">M4</span>
+        <span>Пути V1–V5</span>
+      </button>
+      <button class="tab-btn" data-module="brain3d">
+        <span class="badge">M5</span>
+        <span>3D Мозг</span>
+      </button>
+      <button class="tab-btn" data-module="practicum">
+        <span class="badge">M6</span>
+        <span>Практикум</span>
+      </button>
+      <button class="tab-btn" data-module="fundus">
+        <span class="badge">M7</span>
+        <span>Глазное дно</span>
+      </button>
+
+    </nav>
+
+    <!-- Правые кнопки управления -->
+    <div class="header-actions">
+      <button class="action-btn" id="btn-toggle-menu" title="Открыть меню модулей">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+        <span>Модули</span>
+      </button>
+
+      <button class="action-btn" id="btn-reset-view" title="Сбросить масштаб и положение">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>
+        <span>Сброс вида</span>
+      </button>
+
+      <button class="action-btn" id="btn-start-tour" title="Интерактивный инструктаж">
+        <span class="tour-q" style="color:var(--cyan-glow); font-weight:700;">?</span>
+        <span>Инструктаж</span>
+      </button>
+
+      <button class="action-btn primary" id="btn-toggle-telemetry" title="Панель данных и теории">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+        <span id="telemetry-btn-text">Телеметрия</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ПЛАВАЮЩИЙ ТУЛБАР МОДУЛЯ 1 (ОПТИКА & РЕФРАКЦИЯ) -->
+  <div class="module1-toolbar hidden" id="module1-toolbar">
+    <div class="toolbar-group">
+      <button class="toolbar-chip-btn active" id="btn-mode-auto" title="Автоматическая подстройка кривизны хрусталика под дистанцию">
+        <span>🤖 Авто-аккомодация</span>
+      </button>
+      <button class="toolbar-chip-btn" id="btn-mode-manual" title="Ручное управление напряжением цилиарной мышцы">
+        <span>✋ Ручной режим</span>
+      </button>
+    </div>
+
+    <div class="toolbar-divider"></div>
+
+    <div class="toolbar-group" id="group-manual-ciliary" style="opacity: 0.5; pointer-events: none;">
+      <div class="toolbar-slider-box">
+        <span>Ресничная мышца:</span>
+        <input type="range" class="range-input" id="slider-manual-ciliary" min="0" max="100" value="30">
+        <span id="val-manual-ciliary">30%</span>
+      </div>
+    </div>
+
+    <div class="toolbar-divider"></div>
+
+    <div class="toolbar-group">
+      <button class="toolbar-chip-btn active" id="btn-obj-candle" title="Объект: свеча с пламенем">
+        <span>🕯️ Свеча</span>
+      </button>
+      <button class="toolbar-chip-btn" id="btn-obj-arrow" title="Объект: оптическая стрелка">
+        <span>⬆️ Стрелка</span>
+      </button>
+    </div>
+
+    <div class="toolbar-divider"></div>
+
+    <div class="toolbar-group">
+      <div class="status-pill sharp" id="badge-focal-status">
+        <span class="pulse-dot" style="background:#00ff9d; box-shadow:0 0 6px #00ff9d;"></span>
+        <span id="text-focal-status">Фокус на сетчатке</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- M7: ПЛЕЕР ПРОГРЕССИРОВАНИЯ И ПАНЕЛЬ УПРАВЛЕНИЯ -->
+  <div class="fundus-player hidden" id="fundus-player">
+    <div class="fundus-disease-chips" id="fundus-diseases" role="tablist" aria-label="Заболевания глазного дна">
+      <button class="fd-chip active" data-fd="hypertension" role="tab" aria-selected="true"><span class="fd-ic">🩸</span><span>Гипертония</span></button>
+      <button class="fd-chip" data-fd="diabetes" role="tab" aria-selected="false"><span class="fd-ic">🩺</span><span>Диабет</span></button>
+      <button class="fd-chip" data-fd="glaucoma" role="tab" aria-selected="false"><span class="fd-ic">🟢</span><span>Глаукома</span></button>
+      <button class="fd-chip" data-fd="amd" role="tab" aria-selected="false"><span class="fd-ic">🟡</span><span>ВМД</span></button>
+      <button class="fd-chip" data-fd="occlusion" role="tab" aria-selected="false"><span class="fd-ic">🌊</span><span>Окклюзия</span></button>
+    </div>
+
+    <div class="fundus-subtypes hidden" id="fundus-subtypes">
+      <button class="fd-sub" data-fsub="dry" data-subgroup="amd">Сухая</button>
+      <button class="fd-sub" data-fsub="wet" data-subgroup="amd">Влажная</button>
+      <button class="fd-sub" data-fsub="crvo" data-subgroup="occlusion">ЦВС</button>
+      <button class="fd-sub" data-fsub="crao" data-subgroup="occlusion">ЦАС</button>
+    </div>
+
+    <div class="fundus-player-row">
+      <button class="fundus-play-btn" id="btn-fundus-play" title="Запустить или приостановить прогрессирование">
+        <span id="fundus-play-ico">▶</span><span id="fundus-play-label">Старт</span>
+      </button>
+      <button class="fundus-icon-btn" id="btn-fundus-reset" title="Сбросить к норме (t = 0)">↺</button>
+      <div class="fundus-timeline">
+        <input type="range" id="fundus-timeline" min="0" max="20" step="0.1" value="0" aria-label="Таймлайн прогрессирования 0–20 секунд">
+        <div class="fundus-ticks"><span>0 с · норма</span><span>5</span><span>10</span><span>15</span><span>20 с · патология</span></div>
+      </div>
+      <div class="fundus-time"><b id="fundus-time">0.0</b><small>с</small></div>
+      <button class="fundus-table-btn" id="btn-fundus-table" title="Сводная таблица анатомических мишеней"><span>📊</span><span class="ftb-label">Таблица</span></button>
+    </div>
+
+    <div class="fundus-player-status">
+      <span class="fd-live-dot"></span>
+      <b id="fundus-disease-name">Гипертоническая ретинопатия</b>
+      <span class="fd-sep">·</span>
+      <span id="fundus-phase-name">Вазоконстрикция</span>
+      <span class="fundus-status-spacer"></span>
+      <span id="fundus-marker-hint">1–4 · нажмите маркер</span>
+    </div>
+  </div>
+
+  <!-- M7: ВСПЛЫВАЮЩАЯ КАРТОЧКА ОЧАГА -->
+  <div class="fundus-popover hidden" id="fundus-popover" role="dialog" aria-label="Описание очага">
+    <div class="fundus-popover-head">
+      <span class="fp-num" id="fp-num">1</span>
+      <div class="fp-title-block">
+        <h4 id="fp-title">Анатомическая область</h4>
+        <span id="fp-zone">зона глазного дна</span>
+      </div>
+      <button class="fundus-popover-close" id="btn-fundus-pop-close" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="fp-block">
+      <div class="fp-block-head"><span>◉</span> Норма</div>
+      <p id="fp-normal"></p>
+    </div>
+    <div class="fp-block">
+      <div class="fp-block-head"><span>⚠</span> При патологии</div>
+      <p id="fp-patho"></p>
+    </div>
+    <div class="fp-block">
+      <div class="fp-block-head"><span>⏱</span> Скорость и динамика</div>
+      <p id="fp-dyn"></p>
+    </div>
+    <div class="fp-timing"><span id="fp-speed"></span><span id="fp-stage"></span></div>
+    <button class="fundus-continue-btn" id="btn-fundus-continue">▶ Продолжить анимацию</button>
+  </div>
+
+  <!-- M7: СВОДНАЯ ТАБЛИЦА АНАТОМИЧЕСКИХ МИШЕНЕЙ -->
+  <div class="fundus-modal-backdrop hidden" id="fundus-table-backdrop"></div>
+  <div class="fundus-table-modal hidden" id="fundus-table-modal" role="dialog" aria-label="Сводная таблица анатомических мишеней">
+    <div class="fundus-table-head">
+      <div>
+        <h3>Сводная таблица анатомических мишеней</h3>
+        <p>Пять сосудистых и нейродегенеративных сценариев: механизм и точка приложения.</p>
+      </div>
+      <button class="fundus-popover-close" id="btn-fundus-table-close" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="fundus-table-scroll">
+      <table class="fundus-table">
+        <thead><tr><th>Заболевание</th><th>Механизм</th><th>Анатомические мишени</th></tr></thead>
+        <tbody>
+          <tr data-row="hypertension"><td><b>Гипертония</b></td><td>Вазоконстрикция → артериолосклероз → срыв ауторегуляции</td><td>АВ-перекрёсты, артериолы, слой нервных волокон, ДЗН</td></tr>
+          <tr data-row="diabetes"><td><b>Сахарный диабет</b></td><td>Гибель перицитов → поломка гематоретинального барьера → ишемия и выброс VEGF</td><td>Капиллярная сеть (микроаневризмы), макула (отёк/экссудаты), зона неоваскуляризации</td></tr>
+          <tr data-row="glaucoma"><td><b>Глаукома</b></td><td>Механическая деформация решётчатой пластинки + ишемия аксонов → апоптоз</td><td>Нейроретинальный поясок ДЗН, экскавация ДЗН, слой нервных волокон (RNFL)</td></tr>
+          <tr data-row="amd"><td><b>ВМД</b></td><td>Дисфункция РПЭ → накопление друз в мембране Бруха → атрофия или рост ХНВ</td><td>Макула, пигментный эпителий сетчатки (РПЭ), мембрана Бруха, хориокапилляры</td></tr>
+          <tr data-row="occlusion"><td><b>Окклюзия сосудов</b></td><td>Блок оттока (венозный застой/разрыв капилляров) или блок притока (острый некроз)</td><td>Ствол/ветви вен (кровоизлияния) или внутренние слои сетчатки и фовеола</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="fundus-table-foot">Нажмите строку, чтобы переключить сценарий. Таймлайн: 0 с — норма, 20 с — выраженная патология.</div>
+  </div>
+
+  <!-- ВИДЖЕТ «ПРОЕКЦИЯ НА СЕТЧАТКЕ» (RETINAL PREVIEW PiP) -->
+  <div class="pip-widget hidden" id="retina-preview-card">
+    <div class="pip-header">
+      <span>Изображение на сетчатке</span>
+      <div class="pip-header-actions">
+        <span style="font-size:9px; color:var(--text-dim);">180° Inverted</span>
+        <button class="pip-expand-btn" id="btn-pip-retina" title="Развернуть/Свернуть окно презентации (4:3)">⤢</button>
+      </div>
+    </div>
+    <div class="pip-screen-box">
+      <div class="retina-curved-grid"></div>
+      <canvas id="retina-canvas-view" width="200" height="110" style="width:100%; height:100%;"></canvas>
+    </div>
+    <div class="pip-footer">
+      <div>Круг рассеяния: <strong id="val-blur-mm" style="color:var(--cyan-glow);">0.02 мм</strong></div>
+      <div style="font-size:9.5px; color:var(--text-dim);" id="val-retina-desc">Действительное, перевёрнутое</div>
+    </div>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО ФИЗИОЛОГИЧЕСКОГО ИНСПЕКТОРА СТРУКТУР ГЛАЗА -->
+  <div class="physio-modal-backdrop" id="physio-backdrop"></div>
+  <div class="physio-modal" id="physio-modal">
+    <button class="sheet-grip" id="btn-physio-sheet" type="button" aria-expanded="false">▲ Текст и данные</button>
+    <div class="physio-modal-top">
+      <div class="physio-title-block">
+        <h3 id="physio-organ-title">Роговица (Cornea)</h3>
+        <span id="physio-organ-latin">Tunica fibrosa oculi • Pars anterior</span>
+      </div>
+      <div style="display:flex; gap:6px; flex-shrink:0;">
+        <button class="close-menu-btn" style="position:static;" id="btn-minimize-physio" title="Свернуть карточку до заголовка">—</button>
+        <button class="close-menu-btn" style="position:static;" id="btn-close-physio">✕</button>
+      </div>
+    </div>
+
+    <div class="physio-grid-data">
+      <div class="physio-data-card">
+        <span class="label">Оптическая сила</span>
+        <span class="val" id="physio-data-diopters">+43.05 D</span>
+      </div>
+      <div class="physio-data-card">
+        <span class="label">Показатель n</span>
+        <span class="val" id="physio-data-n">1.376</span>
+      </div>
+      <div class="physio-data-card">
+        <span class="label">Иннервация</span>
+        <span class="val" id="physio-data-innerv">N. ophthalmicus (V₁)</span>
+      </div>
+      <div class="physio-data-card">
+        <span class="label">Биомеханика</span>
+        <span class="val" id="physio-data-biomech">Фиксированная линза</span>
+      </div>
+    </div>
+
+    <div class="physio-details-text" id="physio-text-body">
+      <!-- Наполняется динамически -->
+    </div>
+
+    <div class="physio-badge-row" id="physio-badges">
+      <!-- Теги -->
+    </div>
+  </div>
+
+  <!-- FOCUS-HUD: ВОЗВРАТ ВСЕХ СЛОЁВ ПОСЛЕ ИЗОЛЯЦИИ ОРГАНА -->
+  <div class="focus-hud" id="focus-hud">
+    <button class="action-btn" id="btn-restore-layers" title="Плавно вернуть все анатомические слои">
+      <span>↺ Вернуть все слои</span>
+    </button>
+  </div>
+
+  <!-- 3D-ИЗОЛЯЦИЯ АНАТОМИЧЕСКОЙ ДЕТАЛИ (мгновенный переход от клика по структуре) -->
+  <div class="iso3d-stage" id="iso3d-stage">
+    <canvas id="iso3d-canvas"></canvas>
+    <svg class="iso3d-leaders" id="iso3d-leaders"></svg>
+    <div class="iso3d-labels" id="iso3d-labels"></div>
+    <div class="iso3d-title-chip">
+      <h3 id="iso3d-title">Анатомическая деталь</h3>
+      <div class="sub" id="iso3d-sub"></div>
+    </div>
+    <div class="iso3d-hint">
+      ЛКМ / палец — вращение 360° • Колесо / щипок — зум • Shift+Drag / ПКМ / два пальца — перемещение детали
+    </div>
+    <div class="iso3d-toolbar">
+      <button class="iso3d-btn" id="iso-btn-explode">
+        <span>🧩 Разобрать по частям</span>
+      </button>
+      <button class="iso3d-btn" id="iso-btn-back">
+        <span>↺ Вернуться ко всей системе</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ТУЛБАР МОДУЛЯ 5 (3D МОЗГ & РЕФЛЕКСЫ) -->
+  <div class="module-toolbar hidden" id="module5-toolbar">
+    <div class="toolbar-group">
+      <span style="font-size:11px; font-family:var(--font-mono); color:var(--text-muted);">Сценарий:</span>
+      <button class="toolbar-chip-btn active" id="btn-m5-scene-impulse">
+        <span>⚡ Проведение импульса</span>
+      </button>
+      <button class="toolbar-chip-btn" id="btn-m5-scene-pupil">
+        <span>💡 Дуга зрачкового рефлекса</span>
+      </button>
+      <button class="toolbar-chip-btn" id="btn-m5-scene-orient">
+        <span>👁 Ориентировочный рефлекс</span>
+      </button>
+    </div>
+
+    <div class="toolbar-divider"></div>
+
+    <div class="toolbar-group" id="group-m5-stimulus">
+      <span style="font-size:11px; font-family:var(--font-mono); color:var(--text-muted);">Стимул:</span>
+      <button class="toolbar-chip-btn" id="btn-m5-stim-left" style="color:var(--cyan-glow);">
+        <span>◧ Левое поле</span>
+      </button>
+      <button class="toolbar-chip-btn" id="btn-m5-stim-right" style="color:var(--amber-gold);">
+        <span>◨ Правое поле</span>
+      </button>
+    </div>
+
+    <div class="toolbar-divider"></div>
+
+    <div class="toolbar-group">
+      <span style="font-size:11px; font-family:var(--font-mono); color:var(--text-muted);">Кора:</span>
+      <input type="range" class="range-input" id="slider-m5-cortex" min="0" max="100" step="1" value="38"
+             style="width:110px;" aria-label="Прозрачность коры полушарий">
+      <span id="label-m5-cortex" style="font-size:11px; font-family:var(--font-mono); color:var(--cyan-glow);">Прозрачность коры 38%</span>
+    </div>
+
+    <div class="toolbar-divider"></div>
+
+    <div class="toolbar-group">
+      <button class="toolbar-chip-btn" id="btn-m5-explode-all">
+        <span>🧩 Разобрать мозг по частям</span>
+      </button>
+      <button class="toolbar-chip-btn" id="btn-m5-reset">
+        <span>⟲ Сброс камеры</span>
+      </button>
+    </div>
+
+    <div class="toolbar-divider"></div>
+
+    <div class="toolbar-group">
+      <div class="status-pill sharp" id="badge-m5-state">
+        <span class="pulse-dot" style="background:var(--green-bio); box-shadow:0 0 6px var(--green-bio);"></span>
+        <span id="text-m5-state">Готов к запуску импульса</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ТУЛБАР МОДУЛЯ 2 (БИОХИМИЯ ФОТОТРАНСДУКЦИИ) -->
+  <div class="module-toolbar hidden" id="module2-toolbar">
+    <div class="toolbar-group">
+      <span style="font-size:11px; font-family:var(--font-mono); color:var(--text-muted);">Поток фотонов (hν):</span>
+      <input type="range" class="range-input" id="slider-photon-flux" min="0" max="2000" step="20" value="0" style="width:110px;">
+      <span id="label-photon-flux" style="font-size:11px; font-family:var(--font-mono); color:var(--amber-gold);">0 lx (Темнота)</span>
+    </div>
+
+    <div class="toolbar-divider"></div>
+
+    <div class="toolbar-group">
+      <button class="toolbar-chip-btn" id="btn-flash-photon" title="Световая вспышка (Flash stimulus)">
+        <span>⚡ Вспышка света</span>
+      </button>
+      <button class="toolbar-chip-btn" id="btn-dark-adapt" title="Ресинтез 11-цис-ретиналя через пигментный эпителий">
+        <span>🔄 Темновая адаптация (RPE)</span>
+      </button>
+      <button class="toolbar-chip-btn" id="btn-reset-biochem" title="Мгновенно остановить поток фотонов и вернуть фоторецептор в темноту">
+        <span>↺ Сброс (Темнота)</span>
+      </button>
+      <button class="toolbar-chip-btn" id="btn-photon-single" title="Одиночный квант света: изомеризация одного 11-цис-ретиналя">
+        <span>⚡ 1 Фотон</span>
+      </button>
+      <button class="toolbar-chip-btn" id="btn-slowmo" title="Замедленная съёмка каскада фототрансдукции">
+        <span>🐢 Slow-Mo каскада</span>
+      </button>
+    </div>
+
+    <div class="toolbar-divider"></div>
+
+    <div class="toolbar-group">
+      <div class="status-pill sharp" id="badge-phototrans-state">
+        <span class="pulse-dot" style="background:var(--amber-gold); box-shadow:0 0 6px var(--amber-gold);"></span>
+        <span id="text-phototrans-state">Темновой ток (-40 мВ)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ОСЦИЛЛОГРАФ МОДУЛЯ 2 (МЕМБРАННЫЙ ПОТЕНЦИАЛ PiP) -->
+  <!-- ОКНО ПРЕЗЕНТАЦИИ (PiP) M6 — живая симуляция выбранного опыта (4:3, раскрывается) -->
+  <div class="pip-widget hidden" id="module6-pip" style="border-color: rgba(0, 255, 157, 0.5);">
+    <div class="pip-header" style="color:var(--green-bio);">
+      <span id="module6-pip-title">Симуляция опыта</span>
+      <div class="pip-header-actions">
+        <span id="module6-pip-badge" style="font-family:var(--font-mono); color:var(--green-bio); font-size:11px;">Live</span>
+        <button class="pip-expand-btn" id="btn-pip-m6" title="Развернуть/Свернуть окно презентации (4:3)">⤢</button>
+      </div>
+    </div>
+
+    <div class="pip-screen-box" style="border-color: rgba(0, 255, 157, 0.25); flex:1; min-height:0;">
+      <canvas id="canvas-m6-pip" width="266" height="150" style="width:100%; height:100%;"></canvas>
+    </div>
+
+    <div class="pip-footer" style="margin-top:2px;">
+      <div style="display:flex; justify-content:space-between;">
+        <span id="module6-pip-hint" style="font-size:10px; color:var(--text-dim);">Интерактивная симуляция</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="pip-widget hidden" id="module2-oscilloscope" style="border-color: rgba(251, 191, 36, 0.45);">
+    <div class="pip-header" style="color:var(--amber-gold);">
+      <span>Осциллограф Мембраны</span>
+      <div class="pip-header-actions">
+        <span style="color:var(--amber-gold); font-size:11px;" id="val-osc-mv">-40.0 мВ</span>
+        <button class="pip-expand-btn" id="btn-pip-osc" title="Развернуть/Свернуть окно презентации (4:3)">⤢</button>
+      </div>
+    </div>
+    <div class="pip-screen-box" style="border-color: rgba(251, 191, 36, 0.2);">
+      <canvas id="canvas-oscilloscope" width="226" height="90" style="width:100%; height:100%;"></canvas>
+    </div>
+    <div class="pip-footer" style="margin-top:2px;">
+      <div style="display:flex; justify-content:space-between;">
+        <span>цГМФ: <strong id="val-osc-cgmp" style="color:var(--cyan-glow);">4.5 μM</strong></span>
+        <span>Темновой ток: <strong id="val-osc-idark" style="color:var(--rose-action);">-35 pA</strong></span>
+      </div>
+      <div style="display:flex; justify-content:space-between; margin-top:2px;">
+        <span>Выброс глутамата:</span>
+        <strong id="val-osc-glutamate" style="color:var(--green-bio);">100% (Постоянный)</strong>
+      </div>
+    </div>
+  </div>
+
+  <!-- ТУЛБАР МОДУЛЯ 3 (НЕЙРОДИНАМИКА СЕТЧАТКИ & ЦВЕТОВОСПРИЯТИЕ) -->
+  <div class="module-toolbar hidden" id="module3-toolbar">
+    <div class="toolbar-group">
+      <button class="toolbar-chip-btn active" id="btn-m3-tab-layers">
+        <span>🔬 Слои сетчатки & Луч</span>
+      </button>
+      <button class="toolbar-chip-btn" id="btn-m3-tab-receptive">
+        <span>🎯 Рецептивное поле (ON/OFF)</span>
+      </button>
+      <button class="toolbar-chip-btn" id="btn-m3-tab-color">
+        <span>🌈 Цветовосприятие (RGB & Оппонентность)</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ВИДЖЕТ РЕЦЕПТИВНОГО ПОЛЯ МОДУЛЯ 3 (PiP) -->
+  <div class="pip-widget hidden" id="module3-receptive-card" style="border-color: rgba(0, 255, 157, 0.45); height: 185px;">
+    <div class="pip-header" style="color:var(--green-bio);">
+      <span>Рецептивное поле</span>
+      <div class="pip-header-actions">
+        <button class="switcher-btn active" id="btn-toggle-onoff" style="font-size:10px; padding:2px 8px; flex:none;">ON-Центр</button>
+        <button class="pip-expand-btn" id="btn-pip-rf" title="Развернуть/Свернуть окно презентации (4:3)">⤢</button>
+      </div>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center; flex:1; min-height:0; margin-top:2px;">
+      <div class="pip-screen-box" style="width:105px; height:100%; flex:none; border-color:rgba(0, 255, 157, 0.2);">
+        <canvas id="canvas-receptive-field" width="105" height="105" style="width:100%; height:100%; cursor:crosshair;"></canvas>
+      </div>
+      <div style="flex:1; display:flex; flex-direction:column; gap:3px; font-size:10.5px; font-family:var(--font-mono);">
+        <div>Спайки ганглия:</div>
+        <div style="font-size:16px; font-weight:700; color:var(--cyan-glow);" id="val-rf-spikes">25 Гц</div>
+        <div style="font-size:9.5px; color:var(--text-muted);" id="val-rf-status">Фоновая активность</div>
+        <div style="margin-top:2px;">Торможение:</div>
+        <div style="font-size:11px; color:var(--rose-action);" id="val-rf-inhibition">0%</div>
+      </div>
+    </div>
+    <div style="height:26px; background:#020408; border:1px solid rgba(255,255,255,0.1); border-radius:6px; overflow:hidden; flex-shrink:0;">
+      <canvas id="canvas-spike-raster" width="246" height="26" style="width:100%; height:100%;"></canvas>
+    </div>
+  </div>
+
+  <!-- ВИДЖЕТ ЦВЕТОВОСПРИЯТИЯ МОДУЛЯ 3 -->
+  <div class="color-vision-card hidden" id="module3-color-card">
+    <div class="retina-header">
+      <span>Спектр & Оппонентность</span>
+      <span id="label-wavelength" style="font-family:var(--font-mono); color:var(--cyan-glow); font-size:11px;">530 нм</span>
+    </div>
+    <div style="margin:4px 0;">
+      <input type="range" class="range-input color-spectrum-slider" id="slider-wavelength" min="380" max="700" step="1" value="530">
+      <div style="height:6px; border-radius:3px; background:linear-gradient(to right, #7e22ce 0%, #3b82f6 20%, #06b6d4 35%, #10b981 50%, #eab308 65%, #f97316 80%, #ef4444 100%); margin-top:3px;"></div>
+    </div>
+    <div style="height:65px; background:#020408; border:1px solid rgba(255,255,255,0.1); border-radius:6px; overflow:hidden;">
+      <canvas id="canvas-cone-spectra" width="256" height="65" style="width:100%; height:100%;"></canvas>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:4px; font-size:10px; font-family:var(--font-mono); margin-top:6px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="color:#f43f5e;">Красный / Зелёный (L - M):</span>
+        <span id="val-opponent-rg" style="font-weight:600;">0%</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="color:#38bdf8;">Синий / Жёлтый (S - (L+M)):</span>
+        <span id="val-opponent-by" style="font-weight:600;">0%</span>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span style="color:#f1f5f9;">Яркость (L + M):</span>
+        <span id="val-opponent-lum" style="font-weight:600;">0%</span>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ТУЛБАР МОДУЛЯ 4 (ЗРИТЕЛЬНЫЕ ПУТИ & V1-V5) -->
+  <div class="module-toolbar hidden" id="module4-toolbar">
+    <div class="toolbar-group">
+      <button class="toolbar-chip-btn active" id="btn-m4-tab-pathways">
+        <span>🧠 Тракт: Глаза ➔ Хиазма ➔ V1</span>
+      </button>
+      <button class="toolbar-chip-btn" id="btn-m4-tab-hubel">
+        <span>🔬 Эксперимент Хьюбела & Визела (V1)</span>
+      </button>
+      <button class="toolbar-chip-btn" id="btn-m4-tab-streams">
+        <span>⚡ Потоки «Что?» и «Где?»</span>
+      </button>
+    </div>
+
+    <div class="toolbar-divider"></div>
+
+    <div class="toolbar-group" id="group-m4-stimulus-controls">
+      <span style="font-size:11px; font-family:var(--font-mono); color:var(--text-muted);">Стимул:</span>
+      <button class="toolbar-chip-btn active" id="btn-stim-left" style="color:var(--cyan-glow);">
+        <span>Левое поле</span>
+      </button>
+      <button class="toolbar-chip-btn active" id="btn-stim-right" style="color:var(--amber-gold);">
+        <span>Правое поле</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- КАРТОЧКА ЭКСПЕРИМЕНТА ХЬЮБЕЛА-ВИЗЕЛА (PiP) -->
+  <div class="pip-widget hidden" id="module4-hubel-card" style="border-color: rgba(168, 85, 247, 0.5);">
+    <div class="pip-header" style="color:var(--violet-neuro);">
+      <span>Простая клетка коры V1</span>
+      <div class="pip-header-actions">
+        <span id="label-hubel-angle" style="font-family:var(--font-mono); color:var(--violet-neuro); font-size:11px;">θ = 45°</span>
+        <button class="pip-expand-btn" id="btn-pip-hubel" title="Развернуть/Свернуть окно презентации (4:3)">⤢</button>
+      </div>
+    </div>
+    
+    <div style="display:flex; align-items:center; gap:8px; margin:2px 0;">
+      <span style="font-size:10px; font-family:var(--font-mono); color:var(--text-muted);">Угол:</span>
+      <input type="range" class="range-input" id="slider-hubel-angle" min="0" max="180" step="1" value="45" style="flex:1;">
+      <button class="toolbar-chip-btn" id="btn-hubel-autorotate" style="padding:2px 6px; font-size:10px;">↻ Авто</button>
+    </div>
+
+    <div class="pip-screen-box" style="border-color: rgba(168, 85, 247, 0.25);">
+      <canvas id="canvas-hubel-tuning" width="266" height="75" style="width:100%; height:100%;"></canvas>
+    </div>
+
+    <div class="pip-footer" style="margin-top:2px;">
+      <div style="display:flex; justify-content:space-between;">
+        <span>Частота спайков: <strong id="val-hubel-spikes" style="color:var(--cyan-glow);">95 Гц</strong></span>
+        <span id="val-hubel-status" style="color:var(--green-bio);">Оптимальный ответ</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ИНФО-КАРТОЧКА ДЕКУССАЦИИ И ПОЛЕЙ ЗРЕНИЯ (МОДУЛЬ 4) -->
+  <div class="pathways-info-card hidden" id="module4-pathways-card">
+    <div class="retina-header">
+      <span>Проекция полей зрения</span>
+      <span style="color:var(--cyan-glow); font-size:10px;">Retinotopy</span>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:4px; font-size:10.5px; font-family:var(--font-mono); margin-top:4px;">
+      <div style="display:flex; align-items:center; gap:6px;">
+        <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--cyan-glow);"></span>
+        <span>Левое поле зрения ➔ <strong>Правое V1</strong></span>
+      </div>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <span style="display:inline-block; width:8px; height:8px; border-radius:50%; background:var(--amber-gold);"></span>
+        <span>Правое поле зрения ➔ <strong>Левое V1</strong></span>
+      </div>
+      <div style="margin-top:4px; padding-top:4px; border-top:1px solid rgba(255,255,255,0.08); font-size:9.5px; color:var(--text-dim);">
+        Кликните по Хиазме, ЛКТ, Верхним холмикам или V1 для физиологической справки.
+      </div>
+    </div>
+  </div>
+
+  <!-- БОКОВАЯ ВЫДВИЖНАЯ ПАНЕЛЬ ТЕЛЕМЕТРИИ И ТЕОРИИ -->
+  <aside class="side-panel" id="side-panel">
+    <button class="sheet-grip" id="btn-side-sheet" type="button" aria-expanded="false">▲ Развернуть теорию</button>
+    <div class="panel-header">
+      <div class="panel-title">
+        <span class="pulse-dot"></span>
+        <span id="panel-module-title">Телеметрия & Биофизика</span>
+      </div>
+      <button class="close-menu-btn" style="position:static;" id="btn-close-side-panel">✕</button>
+    </div>
+
+    <div class="panel-tabs-switcher" id="tour-step-panel">
+      <button class="switcher-btn active" id="btn-tab-telemetry">Телеметрия Live</button>
+      <button class="switcher-btn" id="btn-tab-theory">Конспект Теории</button>
+    </div>
+
+    <div class="panel-content">
+      <!-- ВКЛАДКА 1: ДАННЫЕ В РЕАЛЬНОМ ВРЕМЕНИ -->
+      <div id="panel-view-telemetry">
+        <div class="telemetry-grid">
+          <div class="telemetry-card" style="--accent-color: var(--cyan-glow);">
+            <div class="telemetry-label">Оптическая сила</div>
+            <div class="telemetry-val" id="val-diopters">+58.6 <small>D</small></div>
+            <canvas class="telemetry-sparkline" id="sparkline-diopters"></canvas>
+          </div>
+
+          <div class="telemetry-card" style="--accent-color: var(--amber-gold);">
+            <div class="telemetry-label">Диаметр зрачка</div>
+            <div class="telemetry-val" id="val-pupil">3.8 <small>мм</small></div>
+            <canvas class="telemetry-sparkline" id="sparkline-pupil"></canvas>
+          </div>
+
+          <div class="telemetry-card" style="--accent-color: var(--violet-neuro);">
+            <div class="telemetry-label">Мембранный потенциал</div>
+            <div class="telemetry-val" id="val-potential">-40.0 <small>мВ</small></div>
+            <canvas class="telemetry-sparkline" id="sparkline-potential"></canvas>
+          </div>
+
+          <div class="telemetry-card" style="--accent-color: var(--green-bio);">
+            <div class="telemetry-label">Концентрация cGMP</div>
+            <div class="telemetry-val" id="val-cgmp">4.2 <small>мкМ</small></div>
+            <canvas class="telemetry-sparkline" id="sparkline-cgmp"></canvas>
+          </div>
+        </div>
+
+        <div style="margin-top: 14px;">
+          <div class="telemetry-card" style="--accent-color: var(--rose-action);">
+            <div class="telemetry-label">Частота спайков в зрительном нерве</div>
+            <div class="telemetry-val" id="val-spikes">45 <small>Гц / аксон</small></div>
+            <canvas class="telemetry-sparkline" id="sparkline-spikes" style="height: 36px;"></canvas>
+          </div>
+        </div>
+
+        <!-- Интерактивные слайдеры биофизических параметров -->
+        <div style="display:flex; flex-direction:column; gap:10px; margin-top:16px;">
+          <div class="control-block">
+            <div class="control-title-row">
+              <span>Освещённость среды (Люкс):</span>
+              <span id="label-lux">350 lx</span>
+            </div>
+            <input type="range" class="range-input" id="slider-lux" min="10" max="2000" step="10" value="350">
+          </div>
+
+          <div class="control-block">
+            <div class="control-title-row">
+              <span>Дистанция аккомодации:</span>
+              <span id="label-dist">1.5 м</span>
+            </div>
+            <input type="range" class="range-input" id="slider-dist" min="0.1" max="8.0" step="0.05" value="1.5">
+          </div>
+        </div>
+      </div>
+
+      <!-- ВКЛАДКА 2: ТЕОРЕТИЧЕСКИЙ РАЗДЕЛ -->
+      <div id="panel-view-theory" style="display: none;">
+        <article class="theory-article" id="theory-content">
+          <!-- Заполняется динамически StateManager -->
+        </article>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ГЛАВНОЕ МЕНЮ (ПОЛУПРОЗРАЧНЫЙ ОВЕРЛЕЙ-МОДАЛКА) -->
+  <div class="main-menu-overlay" id="main-menu-modal">
+    <div class="menu-modal">
+      <button class="close-menu-btn" id="btn-close-modal">✕</button>
+
+      <div class="menu-header">
+        <div class="subtitle-pill">Интерактивный Атлас Биофизики</div>
+        <h2>Орган Зрения: Физиология & Нейродинамика</h2>
+        <p>Комплексная интерактивная модель глаза человека: от преломления квантов света в оптических средах до каскада фототрансдукции и стриарной коры.</p>
+      </div>
+
+      <div class="modules-cards-grid">
+        <div class="module-card" data-select-module="optics" style="--card-color: var(--cyan-glow);">
+          <div class="card-top-meta">
+            <div class="card-icon" style="color:var(--cyan-glow);">🔭</div>
+            <span class="card-num">МОДУЛЬ 01</span>
+          </div>
+          <div class="card-body">
+            <h3>Оптика, Рефракция & Аккомодация</h3>
+            <p>Закон Снеллиуса, редукция глаза Гульстранда, радиус кривизны хрусталика и цилиарное тело.</p>
+          </div>
+          <div class="card-footer-tags">
+            <span class="card-tag">Диоптрии</span>
+            <span class="card-tag">Связки Цинна</span>
+            <span class="card-tag">n = 1.376</span>
+          </div>
+        </div>
+
+        <div class="module-card" data-select-module="biochem" style="--card-color: var(--amber-gold);">
+          <div class="card-top-meta">
+            <div class="card-icon" style="color:var(--amber-gold);">🧬</div>
+            <span class="card-num">МОДУЛЬ 02</span>
+          </div>
+          <div class="card-body">
+            <h3>Биохимия Фототрансдукции</h3>
+            <p>11-цис-ретиналь, активация трансдуцина, гидролиз цГМФ фосфодиэстеразой и темновой ток.</p>
+          </div>
+          <div class="card-footer-tags">
+            <span class="card-tag">Родопсин</span>
+            <span class="card-tag">PDE6</span>
+            <span class="card-tag">Hyperpolarization</span>
+          </div>
+        </div>
+
+        <div class="module-card" data-select-module="retina" style="--card-color: var(--green-bio);">
+          <div class="card-top-meta">
+            <div class="card-icon" style="color:var(--green-bio);">⚡</div>
+            <span class="card-num">МОДУЛЬ 03</span>
+          </div>
+          <div class="card-body">
+            <h3>Нейродинамика Сетчатки</h3>
+            <p>ON/OFF рецептивные поля биполярных и ганглиозных клеток, латеральное торможение амакриновых нейронов.</p>
+          </div>
+          <div class="card-footer-tags">
+            <span class="card-tag">Center-Surround</span>
+            <span class="card-tag">Глутамат</span>
+            <span class="card-tag">RGB Колбочки</span>
+          </div>
+        </div>
+
+        <div class="module-card" data-select-module="pathways" style="--card-color: var(--violet-neuro);">
+          <div class="card-top-meta">
+            <div class="card-icon" style="color:var(--violet-neuro);">🧠</div>
+            <span class="card-num">МОДУЛЬ 04</span>
+          </div>
+          <div class="card-body">
+            <h3>Зрительные Пути & Кора (V1–V5)</h3>
+            <p>Частичный перекрест в хиазме, латеральное коленчатое тело (LGN), колоночная организация стриарной коры.</p>
+          </div>
+          <div class="card-footer-tags">
+            <span class="card-tag">Chiasma opticum</span>
+            <span class="card-tag">Ретинокалозный путь</span>
+            <span class="card-tag">Хьюбел & Визель</span>
+          </div>
+        </div>
+
+        <div class="module-card" data-select-module="brain3d" style="--card-color: var(--pink-signal, #f43f5e);">
+          <div class="card-top-meta">
+            <div class="card-icon" style="color:var(--violet-neuro);">🧊</div>
+            <span class="card-num">МОДУЛЬ 05</span>
+          </div>
+          <div class="card-body">
+            <h3>3D Мозг & Рефлексы</h3>
+            <p>Объёмная модель полушарий и подкорковых структур: хиазма, ЛКТ, пучок Грациоле, дуга зрачкового и ориентировочного рефлексов.</p>
+          </div>
+          <div class="card-footer-tags">
+            <span class="card-tag">Chiasma opticum</span>
+            <span class="card-tag">Colliculi</span>
+            <span class="card-tag">Эдингер-Вестфаль</span>
+          </div>
+        </div>
+
+        <div class="module-card" data-select-module="practicum" style="--card-color: var(--green-bio);">
+          <div class="card-top-meta">
+            <div class="card-icon" style="color:var(--green-bio);">🧪</div>
+            <span class="card-num">МОДУЛЬ 06</span>
+          </div>
+          <div class="card-body">
+            <h3>Практикум: 9 интерактивных опытов</h3>
+            <p>Живые симуляции классических физиологических опытов: слепое пятно, негативные послеобразы, опыт Шейнера, эффект синего поля и пупиллометрия.</p>
+          </div>
+          <div class="card-footer-tags">
+            <span class="card-tag">Опыт Мариотта</span>
+            <span class="card-tag">Бинокулярность</span>
+            <span class="card-tag">Практика</span>
+          </div>
+        </div>
+
+        <div class="module-card" data-select-module="fundus" style="--card-color: #f59e0b;">
+          <div class="card-top-meta">
+            <div class="card-icon" style="color:#f59e0b;">🔬</div>
+            <span class="card-num">МОДУЛЬ 07</span>
+          </div>
+          <div class="card-body">
+            <h3>Офтальмоскопия & Патологии глазного дна</h3>
+            <p>Интерактивный плеер прогрессирования: гипертония, диабет, глаукома, ВМД и окклюзии сосудов сетчатки.</p>
+          </div>
+          <div class="card-footer-tags">
+            <span class="card-tag">5 сценариев</span>
+            <span class="card-tag">0–20 с</span>
+            <span class="card-tag">до 4 очагов</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="menu-actions-row">
+        <button class="action-btn" id="btn-quick-tour">
+          <span>💡 Пройти быстрый тур</span>
+        </button>
+        <button class="action-btn primary" id="btn-enter-overview" style="padding:10px 20px; font-size:13px;">
+          <span>Исследовать Глазное Яблоко ➔</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ОНБОРДИНГ: ИНТЕРАКТИВНЫЙ ТУР -->
+  <div class="onboarding-backdrop" id="onboarding-backdrop"></div>
+  <div class="target-highlight-ring" id="tour-highlight-ring" style="display: none;"></div>
+  
+  <div class="onboarding-box" id="onboarding-box" style="display: none;">
+    <div class="onboarding-header">
+      <span class="onboarding-step-counter" id="tour-counter">Шаг 1 из 4</span>
+      <button class="close-menu-btn" style="position:static; width:24px; height:24px; font-size:12px;" id="tour-close-btn">✕</button>
+    </div>
+    <h4 class="onboarding-title" id="tour-title">Добро пожаловать в BioVision!</h4>
+    <p class="onboarding-text" id="tour-text">Перед вами интерактивная модель анатомии и физиологии глаза: оптическая система, сетчатка и зрительные пути.</p>
+    <div class="onboarding-footer">
+      <button class="tour-btn skip" id="tour-btn-skip">Пропустить</button>
+      <div class="tour-nav-btns">
+        <button class="tour-btn next" id="tour-btn-next">Далее ➔</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================================================
+       JAVASCRIPT: АРХИТЕКТУРА И ФИЗИЧЕСКИЙ ДВИЖОК
+       ========================================================================== -->
+  <!-- THREE.JS (CDN cloudflare) ДЛЯ 3D-ИНСПЕКТОРА ОРГАНОВ -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <script src="script.js"></script>
+</body>
+</html>
